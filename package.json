@@ -1,0 +1,90 @@
+{
+  "name": "pulsezip",
+  "version": "1.0.8",
+  "description": "Zero-mojibake Mac & Windows cross-platform archive utility with Menu Bar Drop, Smart Auto-Detect, and Electric Cat Neon UI.",
+  "main": "main.js",
+  "scripts": {
+    "prestart": "node scripts/ensure-electron.js",
+    "start": "electron .",
+    "ensure-electron": "node scripts/ensure-electron.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "keywords": [
+    "zip",
+    "7z",
+    "tar",
+    "unzip",
+    "pulsezip",
+    "electron",
+    "menubar",
+    "cross-platform"
+  ],
+  "author": "Keisuke",
+  "license": "MIT",
+  "dependencies": {
+    "7zip-bin": "^5.2.0",
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.keisuke.pulsezip",
+    "productName": "PulseZip",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "lib/**/*",
+      "assets/**/*",
+      "package.json",
+      "node_modules/adm-zip/**/*",
+      "node_modules/7zip-bin/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/7zip-bin/**/*"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
