@@ -1,0 +1,35 @@
+{
+  "name": "pulsezip",
+  "version": "1.0.12",
+  "description": "Zero-mojibake Mac & Windows cross-platform archive utility with Menu Bar Drop, Smart Auto-Detect, and Electric Cat Neon UI.",
+  "main": "main.js",
+  "scripts": {
+    "prestart": "node scripts/ensure-electron.js",
+    "start": "electron .",
+    "ensure-electron": "node scripts/ensure-electron.js",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --publish never",
+    "dist:mac": "electron-builder --mac --arm64 --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "keywords": [
+    "zip",
+    "7z",
+    "tar",
+    "unzip",
+    "pulsezip",
+    "electron",
+    "menubar",
+    "cross-platform"
+  ],
+  "author": "Keisuke",
+  "license": "MIT",
+  "dependencies": {
+    "7zip-bin": "^5.2.0",
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}
