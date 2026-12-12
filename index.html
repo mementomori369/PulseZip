@@ -1,0 +1,2422 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseZip</title>
+  <style>
+    :root {
+      --bg-base: #06080f;
+      --bg-surface: rgba(14, 19, 31, 0.88);
+      --bg-panel: rgba(18, 24, 39, 0.74);
+      --accent: #00f0ff;
+      --accent-2: #7df9ff;
+      --accent-rgb: 0, 240, 255;
+      --accent-glow: rgba(0, 240, 255, 0.48);
+      --accent-soft: rgba(0, 240, 255, 0.13);
+      --text-main: #f3f7ff;
+      --text-sub: #8a9bb8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+    }
+
+    .window-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(var(--accent-rgb), 0.14), transparent 46%),
+        radial-gradient(circle at 86% 88%, rgba(var(--accent-rgb), 0.09), transparent 44%),
+        var(--bg-base);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.3s ease;
+    }
+
+    .window-shell.overdrive {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 60px rgba(var(--accent-rgb), 0.18);
+    }
+
+    .window-shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      padding: 1.5px;
+      background: linear-gradient(
+        125deg,
+        var(--accent),
+        transparent 30%,
+        rgba(var(--accent-rgb), 0.22) 50%,
+        transparent 70%,
+        var(--accent-2)
+      );
+      background-size: 260% 260%;
+      animation: borderFlow 7.5s ease-in-out infinite;
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+      z-index: 12;
+      opacity: 0.72;
+      transition: opacity 0.25s ease;
+    }
+
+    .window-shell.overdrive::before {
+      animation-duration: 1.4s;
+      opacity: 1;
+    }
+
+    /* 電流 & 電気の猫 Canvas */
+    #electric-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 25;
+      border-radius: 16px;
+    }
+
+    /* タイトルバー */
+    .titlebar {
+      height: 46px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(5, 7, 13, 0.8);
+      border-bottom: 1px solid rgba(var(--accent-rgb), 0.15);
+      -webkit-app-region: drag;
+      z-index: 6;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      filter: drop-shadow(0 0 8px var(--accent-glow));
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1.1px;
+      background: linear-gradient(90deg, #ffffff, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.4));
+    }
+
+    .brand-ver {
+      font-size: 10px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(var(--accent-rgb), 0.38);
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.4px;
+    }
+
+    .title-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      -webkit-app-region: no-drag;
+    }
+
+    .lang-toggle {
+      height: 26px;
+      padding: 2px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .lang-pill {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      padding: 3px 6px;
+      border-radius: 999px;
+      color: var(--text-sub);
+      transition: all 0.2s ease;
+    }
+
+    .lang-pill.active {
+      color: #05070c;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    .pill-btn {
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--accent-rgb), 0.38);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .pill-btn:hover {
+      background: rgba(var(--accent-rgb), 0.24);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    .pill-btn.off {
+      color: var(--text-sub);
+      border-color: var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      box-shadow: none;
+    }
+
+    .theme-picker {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .color-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      border: 1.5px solid rgba(255, 255, 255, 0.28);
+    }
+    .color-dot:hover { transform: scale(1.24); }
+    .color-dot.active {
+      transform: scale(1.24);
+      border-color: #ffffff;
+      box-shadow: 0 0 12px currentColor;
+    }
+    .dot-cyan { background: #00f0ff; color: #00f0ff; }
+    .dot-purple { background: #c44dff; color: #c44dff; }
+    .dot-green { background: #00ff9d; color: #00ff9d; }
+    .dot-crimson { background: #ff2a6d; color: #ff2a6d; }
+    .dot-gold { background: #ffbe0b; color: #ffbe0b; }
+
+    .custom-color-wrap {
+      position: relative;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: conic-gradient(#00f0ff, #c44dff, #ff2a6d, #ffbe0b, #00ff9d, #00f0ff);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .custom-color-wrap:hover {
+      transform: scale(1.22);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .custom-color-wrap input {
+      position: absolute;
+      inset: -6px;
+      width: 28px;
+      height: 28px;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .win-controls {
+      display: flex;
+      gap: 5px;
+    }
+
+    .win-btn {
+      width: 25px;
+      height: 25px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-sub);
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .win-btn:hover {
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .win-btn.close:hover {
+      border-color: #ff4d6d;
+      background: rgba(255, 77, 109, 0.22);
+      box-shadow: 0 0 10px rgba(255, 77, 109, 0.45);
+    }
+
+    /* メイン領域 */
+    .main {
+      flex: 1;
+      padding: 16px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      min-height: 0;
+      position: relative;
+      z-index: 4;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mode-tabs {
+      display: flex;
+      flex: 1;
+      background: var(--bg-surface);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border-subtle);
+      gap: 4px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      color: var(--text-main);
+      background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 255, 255, 0.03));
+      box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.58), 0 0 16px rgba(var(--accent-rgb), 0.22);
+      text-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .quick-toggle {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-sub);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .quick-toggle input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* ドロップゾーン */
+    .drop-zone {
+      position: relative;
+      flex: 1;
+      min-height: 225px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 50% 40%, rgba(var(--accent-rgb), 0.075), transparent 58%),
+        var(--bg-surface);
+      border: 1.5px solid rgba(var(--accent-rgb), 0.22);
+      box-shadow: inset 0 0 24px rgba(var(--accent-rgb), 0.06);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 18px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 44px rgba(var(--accent-rgb), 0.18), 0 0 26px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+
+    .auto-badge {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.11);
+      border: 1px solid rgba(var(--accent-rgb), 0.35);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      z-index: 2;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      animation: pulseRippleIdle 5.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .drop-zone.dragover .pulse-ring {
+      animation: pulseRippleActive 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .hero-icon-wrap {
+      position: relative;
+      z-index: 2;
+      width: 82px;
+      height: 82px;
+      margin-bottom: 12px;
+      animation: floatIcon 4.2s ease-in-out infinite;
+    }
+
+    .hero-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.42));
+      transition: filter 0.3s ease;
+    }
+
+    .drop-title {
+      position: relative;
+      z-index: 2;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      text-shadow: 0 0 12px rgba(var(--accent-rgb), 0.28);
+      text-align: center;
+      padding: 0 16px;
+    }
+
+    .drop-sub {
+      position: relative;
+      z-index: 2;
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 14px;
+      text-align: center;
+      padding: 0 18px;
+    }
+
+    .drop-actions {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      gap: 10px;
+    }
+
+    .neon-btn {
+      padding: 7px 15px;
+      border-radius: 8px;
+      border: 1px solid rgba(var(--accent-rgb), 0.55);
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .neon-btn:hover {
+      background: var(--accent);
+      color: #05070c;
+      box-shadow: 0 0 18px var(--accent-glow);
+    }
+
+    /* 詳細設定バー */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .ctrl-select,
+    .ctrl-input {
+      background: rgba(7, 10, 18, 0.88);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .ctrl-select:focus,
+    .ctrl-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.28);
+    }
+
+    .ctrl-input {
+      width: 148px;
+      user-select: text;
+    }
+
+    /* ステータスバー */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: rgba(10, 14, 24, 0.88);
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      font-size: 11.5px;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulseDot 2.4s infinite;
+      flex-shrink: 0;
+    }
+
+    .status-msg {
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-msg strong {
+      color: var(--text-main);
+    }
+
+    .open-result-btn {
+      display: none;
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+    }
+    .open-result-btn:hover {
+      background: var(--accent);
+      color: #05070c;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    /* 処理中オーバーレイ */
+    .progress-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(var(--accent-rgb), 0.14), rgba(5, 7, 13, 0.96) 66%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 36px;
+    }
+
+    .progress-icon-stage {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .progress-ring {
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      opacity: 0;
+      animation: pulseRippleActive 1.15s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+    .progress-ring.r2 { animation-delay: 0.57s; }
+
+    .progress-icon {
+      width: 76px;
+      height: 76px;
+      animation: floatIcon 2.4s ease-in-out infinite;
+      filter: drop-shadow(0 0 16px var(--accent-glow));
+    }
+
+    .progress-title {
+      font-size: 17px;
+      font-weight: 800;
+      margin-bottom: 14px;
+      letter-spacing: 0.8px;
+      text-shadow: 0 0 18px var(--accent);
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      margin-bottom: 12px;
+      box-shadow: 0 0 22px rgba(var(--accent-rgb), 0.32);
+      border: 1px solid rgba(var(--accent-rgb), 0.42);
+    }
+
+    .progress-fill {
+      position: relative;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.72), var(--accent), #ffffff);
+      box-shadow: 0 0 18px var(--accent);
+    }
+
+    .progress-head {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ffffff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 12px #ffffff, 0 0 24px var(--accent), 0 0 36px var(--accent);
+      pointer-events: none;
+    }
+
+    .progress-stats {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+
+    .progress-pct {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+      text-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .progress-bytes {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+      opacity: 0.85;
+    }
+
+    .progress-file {
+      font-size: 12px;
+      color: var(--text-sub);
+      max-width: 440px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hidden { display: none !important; }
+
+    @keyframes borderFlow {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+    @keyframes pulseRippleIdle {
+      0% { transform: scale(0.58); opacity: 0.26; }
+      100% { transform: scale(2.0); opacity: 0; }
+    }
+    @keyframes pulseRippleActive {
+      0% { transform: scale(0.55); opacity: 0.72; }
+      100% { transform: scale(2.35); opacity: 0; }
+    }
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes chargeShake {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      25% { transform: translate(-1.2px, 0.8px) scale(1.02); }
+      50% { transform: translate(1.2px, -0.8px) scale(1.03); }
+      75% { transform: translate(-0.8px, -1px) scale(1.01); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.55; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.14); }
+    }
+  </style>
+</head>
+<body>
+  <div id="window-shell" class="window-shell">
+    <!-- 電流 & 電気の猫 Canvas -->
+    <canvas id="electric-canvas"></canvas>
+
+    <!-- タイトルバー -->
+    <div class="titlebar">
+      <div class="brand">
+        <img class="brand-logo" src="assets/icon-128.png" alt="PulseZip">
+        <span class="brand-title">PULSEZIP</span>
+        <span class="brand-ver">v1.0.11</span>
+      </div>
+
+      <div class="title-right">
+        <div id="lang-toggle" class="lang-toggle" title="日本語 / English 切替">
+          <span class="lang-pill active" data-lang="ja">JP</span>
+          <span class="lang-pill" data-lang="en">EN</span>
+        </div>
+
+        <button id="btn-cat" class="pill-btn" title="電気の猫 ON/OFF">🐾 CAT</button>
+        <button id="btn-volt" class="pill-btn" title="電流エフェクト強度切替">⚡ VOLT</button>
+
+        <div id="theme-picker" class="theme-picker" title="キーカラー切替（電流＆猫カラー連動）">
+          <div class="color-dot dot-cyan active" data-theme-btn="cyan"></div>
+          <div class="color-dot dot-purple" data-theme-btn="purple"></div>
+          <div class="color-dot dot-green" data-theme-btn="green"></div>
+          <div class="color-dot dot-crimson" data-theme-btn="crimson"></div>
+          <div class="color-dot dot-gold" data-theme-btn="gold"></div>
+          <label id="custom-color-wrap" class="custom-color-wrap" title="カスタムキーカラー">
+            <input type="color" id="custom-color-picker" value="#00f0ff">
+          </label>
+        </div>
+
+        <div class="win-controls">
+          <button class="win-btn" id="btn-min" title="最小化">─</button>
+          <button class="win-btn" id="btn-max" title="最大化">□</button>
+          <button class="win-btn close" id="btn-close" title="閉じる">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- メイン -->
+    <div class="main">
+      <div class="top-bar">
+        <div class="mode-tabs">
+          <button id="tab-auto" class="tab-btn active">⚡ 自動 (AUTO)</button>
+          <button id="tab-extract" class="tab-btn">解凍 (EXTRACT)</button>
+          <button id="tab-compress" class="tab-btn">圧縮 (COMPRESS)</button>
+        </div>
+        <label id="lbl-same-dir" class="quick-toggle" title="オンにすると元のファイルと同じ場所へ即座に出力します">
+          <input type="checkbox" id="chk-same-dir" checked>
+          <span id="txt-same-dir">同じ場所に出力</span>
+        </label>
+      </div>
+
+      <!-- ドラッグ＆ドロップ + クリック選択 -->
+      <div id="drop-zone" class="drop-zone">
+        <div id="auto-badge" class="auto-badge">⚡ SMART AUTO: 圧縮→解凍 / 生データ・フォルダ→圧縮</div>
+        <div class="pulse-ring"></div>
+        <div id="hero-icon" class="hero-icon-wrap">
+          <img src="assets/icon-128.png" alt="PulseZip">
+        </div>
+        <div id="drop-title" class="drop-title">何でもドロップ！自動で解凍 / 圧縮</div>
+        <div id="drop-sub" class="drop-sub">ZIP・7z・TAR等は自動で解凍 ／ 生ファイル・フォルダは自動で圧縮（Mac⇔Win 文字化け防止）</div>
+        <div class="drop-actions">
+          <button id="btn-pick-primary" class="neon-btn">ファイルを選択</button>
+          <button id="btn-pick-folder" class="neon-btn">フォルダを圧縮</button>
+        </div>
+      </div>
+
+      <!-- 詳細設定バー -->
+      <div class="controls-row">
+        <div id="compress-opts" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <div class="ctrl-group">
+            <span id="lbl-format">圧縮形式</span>
+            <select id="sel-format" class="ctrl-select">
+              <option id="opt-fmt-zip" value="zip">ZIP (Mac/Win互換)</option>
+              <option id="opt-fmt-7z" value="7z">7z (超高圧縮)</option>
+              <option id="opt-fmt-targz" value="tar.gz">TAR.GZ</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span id="lbl-level">圧縮率</span>
+            <select id="sel-level" class="ctrl-select">
+              <option id="opt-lvl-fast" value="fast">高速</option>
+              <option id="opt-lvl-normal" value="normal" selected>標準</option>
+              <option id="opt-lvl-ultra" value="ultra">最高圧縮</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ctrl-group" style="margin-left:auto;">
+          <span id="lbl-password">パスワード (任意)</span>
+          <input id="inp-password" class="ctrl-input" type="password" placeholder="暗号化 / 解凍用">
+        </div>
+      </div>
+
+      <!-- ステータスバー -->
+      <div class="status-bar">
+        <div class="status-left">
+          <span class="status-dot"></span>
+          <span id="status-msg" class="status-msg"></span>
+        </div>
+        <button id="btn-open-result" class="open-result-btn">出力先を開く</button>
+      </div>
+    </div>
+
+    <!-- 進捗オーバーレイ -->
+    <div id="progress-overlay" class="progress-overlay">
+      <div id="progress-icon-stage" class="progress-icon-stage">
+        <div class="progress-ring"></div>
+        <div class="progress-ring r2"></div>
+        <img id="progress-icon" class="progress-icon" src="assets/icon-128.png" alt="">
+      </div>
+      <div id="progress-title" class="progress-title">処理中...</div>
+      <div id="progress-track" class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+        <div id="progress-head" class="progress-head"></div>
+      </div>
+      <div class="progress-stats">
+        <span id="progress-pct" class="progress-pct">0%</span>
+        <span id="progress-bytes" class="progress-bytes"></span>
+      </div>
+      <div id="progress-file" class="progress-file">準備中...</div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      ja: {
+        tabAuto: '⚡ 自動 (AUTO)',
+        tabExtract: '解凍 (EXTRACT)',
+        tabCompress: '圧縮 (COMPRESS)',
+        sameDir: '同じ場所に出力',
+        sameDirTip: 'オンにすると元のファイルと同じ場所へ即座に出力します',
+        autoBadge: '⚡ SMART AUTO: 圧縮データ→自動解凍 ／ 生データ・フォルダ→自動圧縮',
+        autoTitle: '何でもドロップ！自動で解凍 / 圧縮',
+        autoSub: 'ZIP・7z・TAR等は自動で解凍 ／ 生ファイル・フォルダは自動で圧縮（Mac⇔Win 文字化け防止）',
+        autoBtn: 'ファイルを選択 (自動判別)',
+        autoFolderBtn: 'フォルダを圧縮',
+        extractTitle: 'アーカイブをドロップして瞬時に解凍',
+        extractSub: 'ZIP / 7z / TAR / GZ / TGZ / BZ2 / XZ 対応・Mac⇔Win 文字化け完全防止',
+        extractBtn: 'アーカイブを選択',
+        compressTitle: 'ファイル・フォルダをドロップして圧縮',
+        compressSub: '複数ドロップ対応・.DS_Store / __MACOSX 自動除外・UTF-8 NFC完全互換',
+        compressBtn: 'ファイルを選択',
+        folderBtn: 'フォルダを選択',
+        format: '圧縮形式',
+        fmtZip: 'ZIP (Mac/Win互換)',
+        fmt7z: '7z (超高圧縮)',
+        fmtTarGz: 'TAR.GZ',
+        level: '圧縮率',
+        lvlFast: '高速',
+        lvlNormal: '標準',
+        lvlUltra: '最高圧縮',
+        password: 'パスワード (任意)',
+        passwordPh: '暗号化 / 解凍用',
+        openResult: '出力先を開く',
+        statusReady: '<strong>待機中 (AUTO)</strong> — ウィンドウやメニューバーへのドロップで自動解凍／自動圧縮します',
+        statusUnsupported: '<strong>対象外</strong> — 対応アーカイブ (.zip / .7z / .tar / .gz / .bz2 / .xz) を選択してください',
+        statusReadErr: '<strong>読込エラー</strong> — ファイルパスを取得できませんでした',
+        statusExtractDone: (engine, out, viaAuto) => `<strong>${viaAuto ? 'AUTO 自動解凍完了' : '解凍完了'}</strong> (${engine}) — ${out}`,
+        statusExtractErr: (msg) => `<strong>解凍エラー</strong> — ${msg}`,
+        statusCompressDone: (engine, sizeStr, out, viaAuto) => `<strong>${viaAuto ? 'AUTO 自動圧縮完了' : '圧縮完了'}</strong> (${engine}${sizeStr ? ' ' + sizeStr : ''}) — ${out}`,
+        statusCompressErr: (msg) => `<strong>圧縮エラー</strong> — ${msg}`,
+        progExtract: (n, viaAuto) => viaAuto ? `⚡ AUTO 解凍中 (${n}件)...` : `解凍中 (${n}件)...`,
+        progCompress: (fmt, viaAuto) => viaAuto ? `⚡ AUTO ${fmt.toUpperCase()} 圧縮中...` : `${fmt.toUpperCase()} 圧縮中...`,
+        progPrep: 'ファイルを解析中...',
+        progComplete: '完了！',
+        tipLang: '日本語 / English 切替',
+        tipCat: '電気の猫のお散歩 ON / OFF（猫をクリックすると跳ねます）',
+        tipVolt: '電流エフェクト切替 (VOLT / ECO / OFF・100MB以上は自動省電力)',
+        tipTheme: 'キーカラー切替（電流＆猫カラー連動）',
+        tipCustom: 'カスタムキーカラー',
+        tipMin: '最小化',
+        tipMax: '最大化',
+        tipClose: 'メニューバーへしまう（右クリックから完全終了）'
+      },
+      en: {
+        tabAuto: '⚡ AUTO',
+        tabExtract: 'EXTRACT',
+        tabCompress: 'COMPRESS',
+        sameDir: 'Same folder',
+        sameDirTip: 'Output directly next to the source files without asking',
+        autoBadge: '⚡ SMART AUTO: Archives → Extract  /  Raw Files & Folders → Compress',
+        autoTitle: 'Drop Anything — Auto Extract or Compress',
+        autoSub: 'Archives auto-extract · Raw files & folders auto-compress · Zero Mac⇔Win Mojibake',
+        autoBtn: 'Select Files (Auto)',
+        autoFolderBtn: 'Compress Folder',
+        extractTitle: 'Drop Archives to Extract Instantly',
+        extractSub: 'ZIP / 7z / TAR / GZ / TGZ / BZ2 / XZ · Zero Mac⇔Win Mojibake',
+        extractBtn: 'Select Archives',
+        compressTitle: 'Drop Files or Folders to Compress',
+        compressSub: 'Multi-drop · Auto-strips .DS_Store / __MACOSX · UTF-8 NFC Safe',
+        compressBtn: 'Select Files',
+        folderBtn: 'Select Folders',
+        format: 'Format',
+        fmtZip: 'ZIP (Mac/Win Safe)',
+        fmt7z: '7z (Ultra)',
+        fmtTarGz: 'TAR.GZ',
+        level: 'Level',
+        lvlFast: 'Fast',
+        lvlNormal: 'Normal',
+        lvlUltra: 'Ultra',
+        password: 'Password (Optional)',
+        passwordPh: 'Encrypt / Decrypt',
+        openResult: 'Reveal Output',
+        statusReady: '<strong>Ready (AUTO)</strong> — Drop onto window or Menu Bar icon to auto-extract / compress',
+        statusUnsupported: '<strong>Unsupported</strong> — Drop a valid archive (.zip / .7z / .tar / .gz / .bz2 / .xz)',
+        statusReadErr: '<strong>Read Error</strong> — Could not resolve dropped file paths',
+        statusExtractDone: (engine, out, viaAuto) => `<strong>${viaAuto ? 'Auto-Extracted' : 'Extracted'}</strong> (${engine}) — ${out}`,
+        statusExtractErr: (msg) => `<strong>Extract Error</strong> — ${msg}`,
+        statusCompressDone: (engine, sizeStr, out, viaAuto) => `<strong>${viaAuto ? 'Auto-Compressed' : 'Compressed'}</strong> (${engine}${sizeStr ? ' ' + sizeStr : ''}) — ${out}`,
+        statusCompressErr: (msg) => `<strong>Compress Error</strong> — ${msg}`,
+        progExtract: (n, viaAuto) => viaAuto ? `⚡ Auto-Extracting (${n})...` : `Extracting (${n} ${n === 1 ? 'file' : 'files'})...`,
+        progCompress: (fmt, viaAuto) => viaAuto ? `⚡ Auto-Compressing ${fmt.toUpperCase()}...` : `Compressing ${fmt.toUpperCase()}...`,
+        progPrep: 'Scanning files...',
+        progComplete: 'Complete!',
+        tipLang: 'Switch Japanese / English',
+        tipCat: 'Toggle Electric Cat Roaming (Click the cat to make it spark!)',
+        tipVolt: 'Toggle Electric FX (VOLT / ECO / OFF · Auto-Eco for 100MB+)',
+        tipTheme: 'Key Color (Synced with Electric FX & Cat)',
+        tipCustom: 'Custom Key Color',
+        tipMin: 'Minimize',
+        tipMax: 'Maximize',
+        tipClose: 'Hide to Menu Bar (Right-click Tray to Quit)'
+      }
+    };
+
+    const PRESET_THEMES = {
+      cyan:    { hex: '#00f0ff', hex2: '#88fbff' },
+      purple:  { hex: '#c44dff', hex2: '#f09eff' },
+      green:   { hex: '#00ff9d', hex2: '#9effd8' },
+      crimson: { hex: '#ff2a6d', hex2: '#ff8fb1' },
+      gold:    { hex: '#ffbe0b', hex2: '#ffe484' }
+    };
+
+    let currentLang = localStorage.getItem('pulsezip-lang') === 'en' ? 'en' : 'ja';
+    let activeColor = { hex: '#00f0ff', hex2: '#88fbff', rgb: [0, 240, 255] };
+    let currentMode = 'auto';
+    let lastOutputPath = null;
+    let isProcessing = false;
+    let isHoveringDrop = false;
+    let isDraggingDrop = false;
+    let pointerPos = { x: 0, y: 0 };
+    let statusState = { type: 'ready' };
+
+    let targetProgress = 0;
+    let visualProgress = 0;
+    let progressProcessedBytes = 0;
+    let progressTotalBytes = 0;
+    let finishResolveCallback = null;
+
+    const ARCHIVE_RE = /\.(zip|7z|tar\.gz|tar\.bz2|tar\.xz|tar|gz|tgz|bz2|xz|cab|iso|lzma)$/i;
+
+    const shellEl = document.getElementById('window-shell');
+    const dropZone = document.getElementById('drop-zone');
+    const autoBadge = document.getElementById('auto-badge');
+    const heroIcon = document.getElementById('hero-icon');
+    const progressOverlay = document.getElementById('progress-overlay');
+    const progressTrack = document.getElementById('progress-track');
+    const progressFill = document.getElementById('progress-fill');
+    const progressHead = document.getElementById('progress-head');
+    const progressPctEl = document.getElementById('progress-pct');
+    const progressBytesEl = document.getElementById('progress-bytes');
+    const progressFileEl = document.getElementById('progress-file');
+    const progressTitleEl = document.getElementById('progress-title');
+    const progressIconStage = document.getElementById('progress-icon-stage');
+    const tabAuto = document.getElementById('tab-auto');
+    const tabExtract = document.getElementById('tab-extract');
+    const tabCompress = document.getElementById('tab-compress');
+    const dropTitle = document.getElementById('drop-title');
+    const dropSub = document.getElementById('drop-sub');
+    const btnPickPrimary = document.getElementById('btn-pick-primary');
+    const btnPickFolder = document.getElementById('btn-pick-folder');
+    const compressOpts = document.getElementById('compress-opts');
+    const statusMsg = document.getElementById('status-msg');
+    const btnOpenResult = document.getElementById('btn-open-result');
+    const customPicker = document.getElementById('custom-color-picker');
+    const btnVolt = document.getElementById('btn-volt');
+    const btnCat = document.getElementById('btn-cat');
+    const langToggle = document.getElementById('lang-toggle');
+
+    function t() {
+      return I18N[currentLang];
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let val = bytes;
+      let idx = 0;
+      while (val >= 1024 && idx < units.length - 1) {
+        val /= 1024;
+        idx++;
+      }
+      return `${val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[idx]}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderStatus() {
+      const dict = t();
+      let html = dict.statusReady;
+      if (statusState.type === 'unsupported') html = dict.statusUnsupported;
+      else if (statusState.type === 'readErr') html = dict.statusReadErr;
+      else if (statusState.type === 'extractDone') html = dict.statusExtractDone(escapeHtml(statusState.engine), escapeHtml(statusState.outputPath), !!statusState.viaAuto);
+      else if (statusState.type === 'extractErr') html = dict.statusExtractErr(escapeHtml(statusState.message));
+      else if (statusState.type === 'compressDone') html = dict.statusCompressDone(escapeHtml(statusState.engine), escapeHtml(statusState.sizeStr), escapeHtml(statusState.outputPath), !!statusState.viaAuto);
+      else if (statusState.type === 'compressErr') html = dict.statusCompressErr(escapeHtml(statusState.message));
+
+      statusMsg.innerHTML = html;
+      lastOutputPath = statusState.outputPath || null;
+      btnOpenResult.style.display = lastOutputPath ? 'inline-block' : 'none';
+    }
+
+    function applyLanguage(lang, triggerSpark = false) {
+      currentLang = lang === 'en' ? 'en' : 'ja';
+      localStorage.setItem('pulsezip-lang', currentLang);
+      if (window.electronAPI && window.electronAPI.syncLang) window.electronAPI.syncLang(currentLang);
+      document.documentElement.lang = currentLang;
+
+      const dict = t();
+      document.querySelectorAll('[data-lang]').forEach((el) => {
+        el.classList.toggle('active', el.getAttribute('data-lang') === currentLang);
+      });
+
+      tabAuto.textContent = dict.tabAuto;
+      tabExtract.textContent = dict.tabExtract;
+      tabCompress.textContent = dict.tabCompress;
+      autoBadge.textContent = dict.autoBadge;
+      document.getElementById('txt-same-dir').textContent = dict.sameDir;
+      document.getElementById('lbl-same-dir').title = dict.sameDirTip;
+
+      document.getElementById('lbl-format').textContent = dict.format;
+      document.getElementById('opt-fmt-zip').textContent = dict.fmtZip;
+      document.getElementById('opt-fmt-7z').textContent = dict.fmt7z;
+      document.getElementById('opt-fmt-targz').textContent = dict.fmtTarGz;
+
+      document.getElementById('lbl-level').textContent = dict.level;
+      document.getElementById('opt-lvl-fast').textContent = dict.lvlFast;
+      document.getElementById('opt-lvl-normal').textContent = dict.lvlNormal;
+      document.getElementById('opt-lvl-ultra').textContent = dict.lvlUltra;
+
+      document.getElementById('lbl-password').textContent = dict.password;
+      document.getElementById('inp-password').placeholder = dict.passwordPh;
+      btnOpenResult.textContent = dict.openResult;
+
+      langToggle.title = dict.tipLang;
+      btnCat.title = dict.tipCat;
+      btnVolt.title = dict.tipVolt;
+      document.getElementById('theme-picker').title = dict.tipTheme;
+      document.getElementById('custom-color-wrap').title = dict.tipCustom;
+      document.getElementById('btn-min').title = dict.tipMin;
+      document.getElementById('btn-max').title = dict.tipMax;
+      document.getElementById('btn-close').title = dict.tipClose;
+
+      updateModeTexts();
+      renderStatus();
+
+      if (triggerSpark && window.electricFX) {
+        window.electricFX.triggerElementSpark(langToggle, true);
+      }
+    }
+
+    function updateModeTexts() {
+      const dict = t();
+      if (currentMode === 'auto') {
+        autoBadge.classList.remove('hidden');
+        dropTitle.textContent = dict.autoTitle;
+        dropSub.textContent = dict.autoSub;
+        btnPickPrimary.textContent = dict.autoBtn;
+        btnPickFolder.textContent = dict.autoFolderBtn;
+        btnPickFolder.classList.remove('hidden');
+        compressOpts.classList.remove('hidden');
+      } else if (currentMode === 'extract') {
+        autoBadge.classList.add('hidden');
+        dropTitle.textContent = dict.extractTitle;
+        dropSub.textContent = dict.extractSub;
+        btnPickPrimary.textContent = dict.extractBtn;
+        btnPickFolder.classList.add('hidden');
+        compressOpts.classList.add('hidden');
+      } else {
+        autoBadge.classList.add('hidden');
+        dropTitle.textContent = dict.compressTitle;
+        dropSub.textContent = dict.compressSub;
+        btnPickPrimary.textContent = dict.compressBtn;
+        btnPickFolder.textContent = dict.folderBtn;
+        btnPickFolder.classList.remove('hidden');
+        compressOpts.classList.remove('hidden');
+      }
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const full = clean.length === 3
+        ? clean.split('').map((c) => c + c).join('')
+        : clean;
+      const num = parseInt(full, 16);
+      return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    }
+
+    function lightenHex(hex, amount = 0.45) {
+      const [r, g, b] = hexToRgb(hex);
+      const nr = Math.min(255, Math.round(r + (255 - r) * amount));
+      const ng = Math.min(255, Math.round(g + (255 - g) * amount));
+      const nb = Math.min(255, Math.round(b + (255 - b) * amount));
+      return `#${[nr, ng, nb].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    }
+
+    function applyColorPalette(hex, hex2, presetKey = null, triggerBurst = false) {
+      const rgb = hexToRgb(hex);
+      const secondary = hex2 || lightenHex(hex, 0.48);
+      activeColor = { hex, hex2: secondary, rgb };
+
+      const root = document.documentElement.style;
+      root.setProperty('--accent', hex);
+      root.setProperty('--accent-2', secondary);
+      root.setProperty('--accent-rgb', `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`);
+      root.setProperty('--accent-glow', `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.5)`);
+      root.setProperty('--accent-soft', `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.14)`);
+
+      customPicker.value = hex;
+      document.querySelectorAll('[data-theme-btn]').forEach((el) => {
+        el.classList.toggle('active', presetKey && el.getAttribute('data-theme-btn') === presetKey);
+      });
+
+      localStorage.setItem('pulsezip-theme-key', presetKey || 'custom');
+      localStorage.setItem('pulsezip-theme-hex', hex);
+
+      if (triggerBurst && window.electricFX) {
+        window.electricFX.triggerElementSpark(dropZone, false);
+      }
+    }
+
+    /* ============================================================
+       Electric Neon Cat (たまにトコトコ歩く電気の猫)
+       ============================================================ */
+    class ElectricCat {
+      constructor(fx) {
+        this.fx = fx;
+        this.enabled = localStorage.getItem('pulsezip-cat') !== 'off';
+        this.active = false;
+        this.state = 'hidden'; // hidden | walking | sitting | dashing
+        this.x = 0;
+        this.y = 0;
+        this.dir = 1; // 1: right, -1: left
+        this.speed = 46;
+        this.walkPhase = 0;
+        this.tailTime = 0;
+        this.hopVel = 0;
+        this.hopY = 0;
+        this.earTwitch = 0;
+        this.alpha = 0;
+        this.sitTimer = 0;
+        this.hasSatThisWalk = false;
+        this.willSitAtX = 0;
+        this.stepSparkTimer = 0;
+        this.bodyArcTimer = 0;
+        // 起動後3.5秒で初回ご挨拶、以降は15〜30秒おきに「たまに」登場
+        this.cooldown = 3.5;
+        this.updateButtonUI();
+      }
+
+      updateButtonUI() {
+        btnCat.classList.toggle('off', !this.enabled);
+        btnCat.textContent = this.enabled ? '🐾 CAT' : '🐾 OFF';
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        localStorage.setItem('pulsezip-cat', this.enabled ? 'on' : 'off');
+        this.updateButtonUI();
+        if (this.enabled) {
+          this.spawnNow();
+        } else {
+          this.active = false;
+          this.state = 'hidden';
+          this.alpha = 0;
+        }
+      }
+
+      spawnNow() {
+        if (!this.enabled || isProcessing) return;
+        const rect = this.fx.getRelativeRect(dropZone);
+        if (rect.width < 120) return;
+
+        this.active = true;
+        this.state = 'walking';
+        this.dir = Math.random() < 0.5 ? 1 : -1;
+        this.speed = 42 + Math.random() * 14;
+        this.x = this.dir === 1 ? rect.left + 12 : rect.right - 12;
+        this.y = rect.bottom - 4;
+        this.walkPhase = 0;
+        this.hopY = 0;
+        this.hopVel = 0;
+        this.alpha = 0;
+        this.hasSatThisWalk = false;
+        // 45%の確率で途中でふっと立ち止まってお座りする
+        this.willSitAtX = Math.random() < 0.45
+          ? rect.left + rect.width * (0.28 + Math.random() * 0.44)
+          : -9999;
+      }
+
+      poke(mx, my) {
+        if (!this.active || this.state === 'hidden' || isProcessing) return false;
+        const dx = mx - this.x;
+        const dy = my - (this.y - 16);
+        if (Math.hypot(dx, dy) <= 28) {
+          // ぴょんと跳ねてスパークを散らし、少しトコトコ加速！
+          this.hopVel = -125;
+          this.earTwitch = 0.4;
+          if (this.state === 'sitting') {
+            this.state = 'walking';
+            this.sitTimer = 0;
+          }
+          this.state = 'dashing';
+          this.speed = 92;
+          // 周囲に可愛い電気スパーク
+          for (let i = 0; i < 3; i++) {
+            const ang = -Math.PI * (0.15 + Math.random() * 0.7);
+            const len = 18 + Math.random() * 18;
+            this.fx.spawnBolt(
+              this.x,
+              this.y - 14,
+              this.x + Math.cos(ang) * len,
+              this.y - 14 + Math.sin(ang) * len,
+              { displace: 6, iterations: 3, life: 0.16, width: 1.2, branchChance: 0.3, sparks: 3, sparkSpeed: 75 }
+            );
+          }
+          return true;
+        }
+        return false;
+      }
+
+      update(dt, dropRect) {
+        if (!this.enabled) return;
+
+        // 圧縮・解凍中はサッと退避
+        if (isProcessing) {
+          if (this.active) {
+            this.alpha = Math.max(0, this.alpha - dt * 5);
+            if (this.alpha <= 0.01) {
+              this.active = false;
+              this.state = 'hidden';
+              this.cooldown = 8 + Math.random() * 10;
+            }
+          }
+          return;
+        }
+
+        if (!this.active) {
+          this.cooldown -= dt;
+          if (this.cooldown <= 0) {
+            this.spawnNow();
+          }
+          return;
+        }
+
+        this.y = dropRect.bottom - 4;
+        this.tailTime += dt;
+        if (this.earTwitch > 0) this.earTwitch = Math.max(0, this.earTwitch - dt);
+
+        // ぴょん跳ね物理
+        if (this.hopY < 0 || this.hopVel !== 0) {
+          this.hopY += this.hopVel * dt;
+          this.hopVel += 420 * dt;
+          if (this.hopY >= 0) {
+            this.hopY = 0;
+            this.hopVel = 0;
+          }
+        }
+
+        // 端でのフェードイン・アウト
+        const distLeft = this.x - dropRect.left;
+        const distRight = dropRect.right - this.x;
+        const edgeFade = Math.min(1, Math.max(0, Math.min(distLeft, distRight) / 38));
+        this.alpha = edgeFade;
+
+        if (this.state === 'walking' || this.state === 'dashing') {
+          this.x += this.dir * this.speed * dt;
+          this.walkPhase += dt * (this.state === 'dashing' ? 14.5 : 8.2);
+
+          // たまに足元に小さな静電気スパーク
+          this.stepSparkTimer -= dt;
+          if (this.stepSparkTimer <= 0) {
+            this.stepSparkTimer = this.state === 'dashing' ? 0.12 : 0.42 + Math.random() * 0.38;
+            const [r, g, b] = activeColor.rgb;
+            for (let i = 0; i < 2; i++) {
+              this.fx.sparks.push({
+                x: this.x - this.dir * (4 + Math.random() * 8),
+                y: this.y - 1,
+                vx: -this.dir * (10 + Math.random() * 24),
+                vy: -(8 + Math.random() * 20),
+                life: 0.22 + Math.random() * 0.16,
+                maxLife: 0.38,
+                size: 0.9 + Math.random() * 0.8
+              });
+            }
+          }
+
+          // 途中お座りポイントチェック
+          if (this.state === 'walking' && !this.hasSatThisWalk && this.willSitAtX > 0) {
+            const passed = this.dir === 1 ? this.x >= this.willSitAtX : this.x <= this.willSitAtX;
+            if (passed) {
+              this.hasSatThisWalk = true;
+              this.state = 'sitting';
+              this.sitTimer = 1.8 + Math.random() * 1.4;
+              this.earTwitch = 0.28;
+            }
+          }
+
+          // 反対側まで歩き切ったら退場し、次の登場まで「たまに」待機
+          if ((this.dir === 1 && this.x > dropRect.right - 6) || (this.dir === -1 && this.x < dropRect.left + 6)) {
+            this.active = false;
+            this.state = 'hidden';
+            this.cooldown = 16 + Math.random() * 16;
+          }
+        } else if (this.state === 'sitting') {
+          this.sitTimer -= dt;
+          if (Math.random() < dt * 0.9) this.earTwitch = 0.22;
+          if (this.sitTimer <= 0) {
+            this.state = 'walking';
+          }
+        }
+
+        // たまに猫の体表やしっぽ先からピリピリっと極小の電気アーク
+        this.bodyArcTimer -= dt;
+        if (this.bodyArcTimer <= 0 && this.alpha > 0.4) {
+          this.bodyArcTimer = 0.85 + Math.random() * 1.25;
+          const tailTipX = this.x - this.dir * 22;
+          const tailTipY = this.y - 23 + this.hopY;
+          this.fx.spawnBolt(
+            tailTipX,
+            tailTipY,
+            tailTipX + (Math.random() - 0.5) * 16,
+            tailTipY - 4 - Math.random() * 10,
+            { displace: 4, iterations: 2, life: 0.12, width: 0.85, alphaScale: 0.7 * this.alpha, branch: false, sparks: 1, sparkSpeed: 28, sparkSize: 0.75 }
+          );
+        }
+      }
+
+      draw(ctx) {
+        if (!this.active || this.alpha <= 0.02) return;
+
+        const [r, g, b] = activeColor.rgb;
+        const a = this.alpha;
+        const isSitting = this.state === 'sitting';
+        const bob = isSitting ? 0 : Math.abs(Math.sin(this.walkPhase)) * 1.6;
+        // 電流っぽい微弱なジリジリ揺らぎ
+        const buzzX = (Math.random() - 0.5) * 0.55;
+        const buzzY = (Math.random() - 0.5) * 0.55;
+
+        ctx.save();
+        ctx.translate(this.x + buzzX, this.y + this.hopY + buzzY);
+        ctx.scale(this.dir, 1);
+
+        const drawNeonPath = (pathFn, lineWidth = 1.6, fillTint = false) => {
+          ctx.beginPath();
+          pathFn();
+          if (fillTint) {
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.14 * a})`;
+            ctx.fill();
+          }
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // 高速ノンブラー3層ネオンストローク（shadowBlur不使用で超軽量）
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.18 * a})`;
+          ctx.lineWidth = lineWidth * 4.2;
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.88 * a})`;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.86 * a})`;
+          ctx.lineWidth = Math.max(0.55, lineWidth * 0.42);
+          ctx.stroke();
+        };
+
+        const earTilt = this.earTwitch > 0 ? Math.sin(this.earTwitch * 28) * 1.8 : 0;
+
+        if (isSitting) {
+          // --- お座りポーズ ---
+          const tailWag = Math.sin(this.tailTime * 3.8) * 5.5;
+          // しっぽ
+          drawNeonPath(() => {
+            ctx.moveTo(-7, -3);
+            ctx.bezierCurveTo(-18, -2, -22 + tailWag * 0.5, -12, -16 + tailWag, -20);
+          }, 1.5);
+
+          // 座った丸みのある背中〜お尻
+          drawNeonPath(() => {
+            ctx.moveTo(-8, -2);
+            ctx.bezierCurveTo(-11, -13, -6, -21, 1, -20);
+            ctx.bezierCurveTo(6, -19, 8, -11, 7, -1);
+            ctx.lineTo(-7, -1);
+          }, 1.6, true);
+
+          // 前足2本そろえ
+          drawNeonPath(() => {
+            ctx.moveTo(4, -10);
+            ctx.lineTo(5, -1);
+            ctx.moveTo(7, -10);
+            ctx.lineTo(8, -1);
+          }, 1.3);
+
+          // 頭＆とんがり耳
+          drawNeonPath(() => {
+            ctx.arc(4, -24, 5.4, 0.25 * Math.PI, 1.88 * Math.PI);
+          }, 1.55, true);
+
+          drawNeonPath(() => {
+            // 後ろ耳
+            ctx.moveTo(0, -28);
+            ctx.lineTo(-1.5 - earTilt * 0.5, -34);
+            ctx.lineTo(3.2, -29);
+            // 前耳
+            ctx.moveTo(4.2, -29);
+            ctx.lineTo(7.4 + earTilt * 0.5, -34.2);
+            ctx.lineTo(8.5, -27.5);
+          }, 1.35);
+
+          // 光る瞳
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.95 * a})`;
+          
+          ctx.beginPath();
+          ctx.arc(6.8, -24.5, 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // --- トコトコ歩行ポーズ ---
+          const p = this.walkPhase;
+          const tailWave = Math.sin(this.tailTime * 5.2) * 4.5;
+
+          // 脚の4相位アニメーション（自然な猫歩き）
+          const drawLeg = (hipX, hipY, phase, backScale = 1) => {
+            const swing = Math.sin(phase) * 5.2;
+            const lift = Math.max(0, -Math.cos(phase)) * 3.0;
+            const kneeX = hipX + swing * 0.45;
+            const kneeY = hipY + 5.2 - lift * 0.4;
+            const pawX = hipX + swing;
+            const pawY = -1 - lift;
+            drawNeonPath(() => {
+              ctx.moveTo(hipX, hipY);
+              ctx.lineTo(kneeX, kneeY);
+              ctx.lineTo(pawX, pawY);
+            }, 1.25 * backScale);
+          };
+
+          // 奥側の脚（少し細め）
+          drawLeg(-8, -10.5 - bob, p + Math.PI, 0.85);
+          drawLeg(6, -10.5 - bob, p, 0.85);
+
+          // しなやかなS字しっぽ
+          drawNeonPath(() => {
+            ctx.moveTo(-11, -14 - bob);
+            ctx.bezierCurveTo(
+              -19, -15 - bob,
+              -22, -23 - bob + tailWave * 0.5,
+              -16 + tailWave * 0.7, -27 - bob
+            );
+          }, 1.5);
+
+          // 胴体（しなやかな曲線）
+          drawNeonPath(() => {
+            ctx.moveTo(-11, -13 - bob);
+            ctx.bezierCurveTo(-9, -18.5 - bob, 4, -18.5 - bob, 9, -15 - bob);
+            ctx.bezierCurveTo(10, -11 - bob, 7, -9.5 - bob, 2, -10 - bob);
+            ctx.bezierCurveTo(-4, -9.5 - bob, -10, -9.5 - bob, -11, -13 - bob);
+          }, 1.6, true);
+
+          // 手前側の脚
+          drawLeg(-7, -10.5 - bob, p, 1.0);
+          drawLeg(7, -10.5 - bob, p + Math.PI, 1.0);
+
+          // 頭
+          const headX = 12.2;
+          const headY = -19.2 - bob * 0.7;
+          drawNeonPath(() => {
+            ctx.arc(headX, headY, 5.2, 0.18 * Math.PI, 1.92 * Math.PI);
+          }, 1.55, true);
+
+          // ピンと立った猫耳
+          drawNeonPath(() => {
+            ctx.moveTo(headX - 3.6, headY - 3.6);
+            ctx.lineTo(headX - 4.8 - earTilt * 0.5, headY - 9.6);
+            ctx.lineTo(headX - 0.5, headY - 4.8);
+            ctx.moveTo(headX + 0.4, headY - 4.8);
+            ctx.lineTo(headX + 3.2 + earTilt * 0.5, headY - 9.8);
+            ctx.lineTo(headX + 4.4, headY - 3.3);
+          }, 1.35);
+
+          // キラッと光る目
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.98 * a})`;
+          
+          ctx.beginPath();
+          ctx.arc(headX + 2.6, headY - 0.6, 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /* ============================================================
+       Lightweight ElectricFX + Progress Bar Frame-Locked Sync Engine
+       - 30fps cap + non-blur 3-pass neon strokes (zero shadowBlur overhead)
+       - Complete rAF sleep while hidden in Menu Bar (0% idle CPU)
+       - Subtle processing arcs + Auto-Eco for large files (>= 100MB)
+       ============================================================ */
+    const LARGE_FILE_ECO_THRESHOLD = 100 * 1024 * 1024; // 100MB
+
+    class ElectricFX {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d', { alpha: true });
+        this.bolts = [];
+        this.sparks = [];
+        this.idleRunners = [];
+        this.surgeRunners = [];
+        this.voltLevels = ['NORMAL', 'ECO', 'OFF'];
+        this.voltIndex = parseInt(localStorage.getItem('pulsezip-volt-idx') || '0', 10) % 3;
+        this.lastTime = performance.now();
+        this.lastDrawTime = 0;
+        this.ambientTimer = 0.7;
+        this.rafId = null;
+        this.resize();
+        this.initRunners();
+        this.updateVoltButton();
+
+        this.cat = new ElectricCat(this);
+
+        window.addEventListener('resize', () => this.resize());
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            this.stopLoop();
+          } else {
+            this.lastTime = performance.now();
+            this.startLoop();
+          }
+        });
+
+        this.startLoop();
+      }
+
+      startLoop() {
+        if (this.rafId !== null) return;
+        this.lastTime = performance.now();
+        this.rafId = requestAnimationFrame((t) => this.loop(t));
+      }
+
+      stopLoop() {
+        if (this.rafId !== null) {
+          cancelAnimationFrame(this.rafId);
+          this.rafId = null;
+        }
+      }
+
+      get voltMode() {
+        return this.voltLevels[this.voltIndex];
+      }
+
+      get isLargeEco() {
+        return isProcessing && progressTotalBytes >= LARGE_FILE_ECO_THRESHOLD;
+      }
+
+      cycleVolt() {
+        this.voltIndex = (this.voltIndex + 1) % this.voltLevels.length;
+        localStorage.setItem('pulsezip-volt-idx', String(this.voltIndex));
+        this.updateVoltButton();
+        if (this.voltMode === 'OFF') {
+          this.bolts = [];
+          this.sparks = [];
+          this.ctx.clearRect(0, 0, this.w, this.h);
+        } else {
+          this.triggerElementSpark(btnVolt, true);
+        }
+      }
+
+      updateVoltButton() {
+        const labels = { NORMAL: '⚡ VOLT', ECO: '⚡ ECO', OFF: '⚡ OFF' };
+        btnVolt.textContent = labels[this.voltMode];
+        btnVolt.classList.toggle('off', this.voltMode === 'OFF');
+      }
+
+      resize() {
+        const rect = shellEl.getBoundingClientRect();
+        // Retina でも最大 1.25x に抑えて GPU フィルレート負荷を大幅削減
+        this.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        this.w = rect.width;
+        this.h = rect.height;
+        this.canvas.width = Math.max(1, Math.floor(this.w * this.dpr));
+        this.canvas.height = Math.max(1, Math.floor(this.h * this.dpr));
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      }
+
+      initRunners() {
+        this.idleRunners = [
+          { target: 'window', t: 0.12, speed: 0.08, dir: 1, len: 0.034 },
+          { target: 'drop',   t: 0.62, speed: 0.10, dir: -1, len: 0.044 }
+        ];
+
+        // 処理中も控えめな2本のみ
+        this.surgeRunners = [
+          { target: 'window', t: 0.0, speed: 0.28, dir: 1,  len: 0.085 },
+          { target: 'window', t: 0.5, speed: 0.25, dir: -1, len: 0.080 }
+        ];
+      }
+
+      getRelativeRect(el) {
+        const s = shellEl.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return {
+          left: r.left - s.left,
+          top: r.top - s.top,
+          right: r.right - s.left,
+          bottom: r.bottom - s.top,
+          width: r.width,
+          height: r.height
+        };
+      }
+
+      pointOnRect(rect, tNorm) {
+        const t = ((tNorm % 1) + 1) % 1;
+        const perim = 2 * (rect.width + rect.height);
+        let d = t * perim;
+        if (d <= rect.width) return { x: rect.left + d, y: rect.top };
+        d -= rect.width;
+        if (d <= rect.height) return { x: rect.right, y: rect.top + d };
+        d -= rect.height;
+        if (d <= rect.width) return { x: rect.right - d, y: rect.bottom };
+        d -= rect.width;
+        return { x: rect.left, y: rect.bottom - d };
+      }
+
+      buildJaggedPath(x1, y1, x2, y2, displace, iterations = 3) {
+        let pts = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+        let disp = displace;
+        for (let i = 0; i < iterations; i++) {
+          const next = [pts[0]];
+          for (let j = 0; j < pts.length - 1; j++) {
+            const a = pts[j];
+            const b = pts[j + 1];
+            const mx = (a.x + b.x) * 0.5;
+            const my = (a.y + b.y) * 0.5;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = -dy / len;
+            const ny = dx / len;
+            const offset = (Math.random() - 0.5) * 2 * disp;
+            next.push({ x: mx + nx * offset, y: my + ny * offset });
+            next.push(b);
+          }
+          pts = next;
+          disp *= 0.55;
+        }
+        return pts;
+      }
+
+      spawnBolt(x1, y1, x2, y2, opts = {}) {
+        if (this.voltMode === 'OFF') return;
+        // 同時描画本数に上限を設けて負荷スパイクを完全防止
+        if (this.bolts.length >= 10) return;
+
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const displace = opts.displace ?? Math.min(20, Math.max(4, dist * 0.14));
+        const iterations = Math.min(3, opts.iterations || 3);
+        const points = this.buildJaggedPath(x1, y1, x2, y2, displace, iterations);
+        const branches = [];
+
+        const maxBranches = Math.min(1, opts.maxBranches ?? 1);
+        if (opts.branch !== false && points.length > 4 && maxBranches > 0) {
+          if (Math.random() < (opts.branchChance ?? 0.35)) {
+            const idx = Math.floor(points.length * (0.3 + Math.random() * 0.4));
+            const origin = points[idx];
+            const angle = Math.atan2(y2 - y1, x2 - x1) + (Math.random() > 0.5 ? 1 : -1) * (0.42 + Math.random() * 0.5);
+            const blen = dist * (0.24 + Math.random() * 0.2);
+            branches.push(
+              this.buildJaggedPath(
+                origin.x,
+                origin.y,
+                origin.x + Math.cos(angle) * blen,
+                origin.y + Math.sin(angle) * blen,
+                displace * 0.42,
+                2
+              )
+            );
+          }
+        }
+
+        const life = opts.life ?? (0.14 + Math.random() * 0.1);
+        this.bolts.push({
+          points,
+          branches,
+          life,
+          maxLife: life,
+          width: opts.width ?? 1.25,
+          alphaScale: opts.alphaScale ?? 1.0
+        });
+
+        const sparkCount = Math.min(4, opts.sparks ?? 2);
+        if (this.sparks.length < 28) {
+          for (let i = 0; i < sparkCount; i++) {
+            const p = Math.random() > 0.5 ? { x: x2, y: y2 } : points[Math.floor(points.length * Math.random())];
+            const ang = Math.random() * Math.PI * 2;
+            const spd = (opts.sparkSpeed ?? 48) * (0.5 + Math.random());
+            this.sparks.push({
+              x: p.x,
+              y: p.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              life: 0.14 + Math.random() * 0.18,
+              maxLife: 0.32,
+              size: (opts.sparkSize ?? 1.0) + Math.random() * 0.9
+            });
+          }
+        }
+      }
+
+      spawnMicroTingle(rect) {
+        const t1 = Math.random();
+        const span = 0.022 + Math.random() * 0.032;
+        const p1 = this.pointOnRect(rect, t1);
+        const p2 = this.pointOnRect(rect, t1 + (Math.random() > 0.5 ? span : -span));
+        this.spawnBolt(p1.x, p1.y, p2.x, p2.y, {
+          displace: 4, iterations: 2, life: 0.13 + Math.random() * 0.08,
+          width: 0.9, alphaScale: 0.62, branch: false, sparks: 1, sparkSpeed: 30, sparkSize: 0.8
+        });
+      }
+
+      spawnIconTingle() {
+        const iconRect = this.getRelativeRect(heroIcon);
+        if (iconRect.width < 10) return;
+        const cx = iconRect.left + iconRect.width * 0.5;
+        const cy = iconRect.top + iconRect.height * 0.5;
+        const r1 = iconRect.width * 0.38;
+        const r2 = iconRect.width * (0.56 + Math.random() * 0.18);
+        const a1 = Math.random() * Math.PI * 2;
+        const a2 = a1 + (Math.random() - 0.5) * 0.5;
+        this.spawnBolt(
+          cx + Math.cos(a1) * r1,
+          cy + Math.sin(a1) * r1,
+          cx + Math.cos(a2) * r2,
+          cy + Math.sin(a2) * r2,
+          {
+            displace: 4.5, iterations: 2, life: 0.14,
+            width: 0.9, alphaScale: 0.6, branch: false, sparks: 1, sparkSpeed: 32, sparkSize: 0.8
+          }
+        );
+      }
+
+      // 処理中の控えめ＆シャープなプログレス連動放電（1回につき1本のみ）
+      spawnSyncedProcessingPulse(winRect) {
+        const tr = this.getRelativeRect(progressTrack);
+        const stage = this.getRelativeRect(progressIconStage);
+        const cx = stage.width > 10 ? stage.left + stage.width * 0.5 : this.w * 0.5;
+        const cy = stage.height > 10 ? stage.top + stage.height * 0.5 : this.h * 0.42;
+
+        const ratio = Math.max(0, Math.min(1, visualProgress / 100));
+        if (tr.width <= 20) return;
+
+        const barY = tr.top + tr.height * 0.5;
+        const headX = tr.left + tr.width * ratio;
+        const eco = this.voltMode === 'ECO' || this.isLargeEco;
+
+        if (eco) {
+          // 大容量(100MB以上) or ECO時: バー先端付近の細い静電気パルス1本だけ
+          const tailX = tr.left + Math.max(0, (headX - tr.left) * 0.55);
+          this.spawnBolt(tailX, barY, headX, barY, {
+            displace: 4.5,
+            iterations: 2,
+            life: 0.14,
+            width: 1.0,
+            alphaScale: 0.72,
+            branch: false,
+            sparks: 1,
+            sparkSpeed: 45,
+            sparkSize: 0.9
+          });
+          return;
+        }
+
+        // 通常処理中: プログレス先端へ注ぎ込む1本のシャープな電流（交互にパターン切替）
+        const pick = Math.random();
+        if (pick < 0.55 && ratio > 0.03) {
+          const tailX = tr.left + Math.max(0, (headX - tr.left) * (0.25 + Math.random() * 0.45));
+          this.spawnBolt(tailX, barY, headX, barY, {
+            displace: 5.5 + ratio * 3.5,
+            iterations: 3,
+            life: 0.14,
+            width: 1.3 + ratio * 0.35,
+            branchChance: 0.25,
+            sparks: 2,
+            sparkSpeed: 65,
+            sparkSize: 1.05
+          });
+        } else if (pick < 0.85) {
+          this.spawnBolt(cx + (Math.random() - 0.5) * 18, cy + 22, headX, barY, {
+            displace: 11,
+            iterations: 3,
+            life: 0.16,
+            width: 1.35,
+            branchChance: 0.35,
+            sparks: 2,
+            sparkSpeed: 72,
+            sparkSize: 1.1
+          });
+        } else {
+          const edgePt = this.pointOnRect(winRect, Math.random());
+          this.spawnBolt(edgePt.x, edgePt.y, headX, barY, {
+            displace: 16,
+            iterations: 3,
+            life: 0.17,
+            width: 1.35,
+            branchChance: 0.35,
+            sparks: 3,
+            sparkSpeed: 78,
+            sparkSize: 1.1
+          });
+        }
+      }
+
+      triggerElementSpark(el, subtle = false) {
+        if (!el || this.voltMode === 'OFF') return;
+        const r = this.getRelativeRect(el);
+        this.spawnBolt(r.left + 6, r.top, r.right - 6, r.top, {
+          displace: subtle ? 4 : 6, iterations: 2, life: 0.15, width: subtle ? 1.0 : 1.25, branch: false, sparks: 2
+        });
+      }
+
+      triggerFinishSurge() {
+        if (this.voltMode === 'OFF') return;
+        const tr = this.getRelativeRect(progressTrack);
+        const cx = tr.width > 20 ? tr.right : this.w * 0.5;
+        const cy = tr.width > 20 ? tr.top + tr.height * 0.5 : this.h * 0.48;
+        const targets = [
+          { x: 18, y: 18 },
+          { x: this.w - 18, y: 18 },
+          { x: 18, y: this.h - 18 },
+          { x: this.w - 18, y: this.h - 18 }
+        ];
+        targets.forEach((pt) => {
+          this.spawnBolt(cx, cy, pt.x, pt.y, {
+            displace: 18,
+            iterations: 3,
+            life: 0.26,
+            width: 1.65,
+            branchChance: 0.45,
+            sparks: 3,
+            sparkSpeed: 95,
+            sparkSize: 1.2
+          });
+        });
+      }
+
+      // shadowBlur を完全に排除した高速3層ネオン描画
+      drawPolyline(pts, alpha, width) {
+        if (pts.length < 2) return;
+        const ctx = this.ctx;
+        const [r, g, b] = activeColor.rgb;
+
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // 外側の広めグロー（shadowBlur の代わりに幅広の低透明度ストロークで代用）
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.16})`;
+        ctx.lineWidth = width * 5.2;
+        ctx.stroke();
+
+        // キーカラー本体
+        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.85})`;
+        ctx.lineWidth = width * 1.5;
+        ctx.stroke();
+
+        // ホワイトコア
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha * 0.92})`;
+        ctx.lineWidth = Math.max(0.5, width * 0.48);
+        ctx.stroke();
+      }
+
+      drawRunner(runner, rect, alphaScale, width, jitterAmp) {
+        const steps = 5;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = runner.t + (i / steps) * runner.len * runner.dir;
+          const p = this.pointOnRect(rect, t);
+          const jitter = i === 0 || i === steps ? 0 : (Math.random() - 0.5) * jitterAmp;
+          pts.push({ x: p.x + jitter, y: p.y + jitter });
+        }
+        this.drawPolyline(pts, alphaScale, width);
+      }
+
+      updateSyncedProgressDOM(dt) {
+        if (!isProcessing) return;
+
+        const diff = targetProgress - visualProgress;
+        if (diff > 0.05) {
+          const catchupRate = targetProgress >= 100 ? 16 : 11;
+          const step = Math.max(diff * Math.min(1, dt * catchupRate), dt * 28);
+          visualProgress = Math.min(targetProgress, visualProgress + step);
+        } else if (diff < 0) {
+          visualProgress = targetProgress;
+        } else {
+          visualProgress = targetProgress;
+        }
+
+        const clamped = Math.max(0, Math.min(100, visualProgress));
+        progressFill.style.width = `${clamped.toFixed(2)}%`;
+        progressHead.style.left = `${clamped.toFixed(2)}%`;
+        progressPctEl.textContent = `${Math.round(clamped)}%`;
+
+        if (progressTotalBytes > 0) {
+          const shownBytes = Math.min(progressTotalBytes, Math.round((clamped / 100) * progressTotalBytes));
+          progressBytesEl.textContent = `${formatBytes(shownBytes)} / ${formatBytes(progressTotalBytes)}`;
+        } else {
+          progressBytesEl.textContent = '';
+        }
+
+        if (finishResolveCallback && targetProgress >= 100 && clamped >= 99.6) {
+          visualProgress = 100;
+          progressFill.style.width = '100%';
+          progressHead.style.left = '100%';
+          progressPctEl.textContent = '100%';
+          if (progressTotalBytes > 0) {
+            progressBytesEl.textContent = `${formatBytes(progressTotalBytes)} / ${formatBytes(progressTotalBytes)}`;
+          }
+          const cb = finishResolveCallback;
+          finishResolveCallback = null;
+          cb();
+        }
+      }
+
+      loop(now) {
+        this.rafId = requestAnimationFrame((t) => this.loop(t));
+
+        if (document.hidden) return;
+
+        // 30fps キャップ（120Hz ProMotion 環境でも無駄なGPU描画を1/4に削減）
+        const elapsedMs = now - this.lastDrawTime;
+        const minIntervalMs = isProcessing ? 33.3 : 33.3;
+        if (elapsedMs < minIntervalMs) return;
+        this.lastDrawTime = now;
+
+        const dt = Math.min(0.08, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+
+        // プログレスバーDOM更新は常に実行（OFFモードでもプログレスは正常動作）
+        this.updateSyncedProgressDOM(dt);
+
+        if (this.voltMode === 'OFF' && !this.cat.enabled) {
+          return;
+        }
+
+        this.ctx.clearRect(0, 0, this.w, this.h);
+
+        const winRect = { left: 2, top: 2, right: this.w - 2, bottom: this.h - 2, width: this.w - 4, height: this.h - 4 };
+        const dropRect = this.getRelativeRect(dropZone);
+
+        if (this.voltMode !== 'OFF') {
+          const isEco = this.voltMode === 'ECO' || this.isLargeEco;
+
+          if (isProcessing) {
+            if (!isEco) {
+              const ratio = Math.max(0, Math.min(1, visualProgress / 100));
+              for (const runner of this.surgeRunners) {
+                runner.t = (runner.t + runner.speed * (0.8 + ratio * 0.4) * dt * runner.dir + 1) % 1;
+                this.drawRunner(runner, winRect, 0.52 + ratio * 0.2, 1.15, 4.2);
+              }
+            }
+          } else {
+            const speedBoost = isDraggingDrop ? 1.8 : 1.0;
+            const alphaIdle = isDraggingDrop ? 0.62 : (isEco ? 0.2 : 0.34);
+            const widthIdle = isDraggingDrop ? 1.15 : 0.8;
+            const jitterIdle = isDraggingDrop ? 4.4 : 2.2;
+            const runnerList = isEco ? [this.idleRunners[0]] : this.idleRunners;
+            for (const runner of runnerList) {
+              runner.t = (runner.t + runner.speed * speedBoost * dt * runner.dir + 1) % 1;
+              const targetRect = runner.target === 'window' ? winRect : dropRect;
+              this.drawRunner(runner, targetRect, alphaIdle, widthIdle, jitterIdle);
+            }
+          }
+
+          this.ambientTimer -= dt;
+          if (this.ambientTimer <= 0) {
+            if (isProcessing) {
+              // 大容量(100MB+) or ECO時は0.7〜1.1秒おき、通常処理中も0.28〜0.45秒おきに抑制
+              this.ambientTimer = isEco ? (0.7 + Math.random() * 0.4) : (0.28 + Math.random() * 0.17);
+              this.spawnSyncedProcessingPulse(winRect);
+            } else if (isDraggingDrop) {
+              this.ambientTimer = 0.28 + Math.random() * 0.18;
+              const edgePt = this.pointOnRect(dropRect, Math.random());
+              const tx = pointerPos.x || (dropRect.left + dropRect.width * 0.5);
+              const ty = pointerPos.y || (dropRect.top + dropRect.height * 0.5);
+              this.spawnBolt(edgePt.x, edgePt.y, tx, ty, {
+                displace: 12, iterations: 3, life: 0.16, width: 1.3, branchChance: 0.3, sparks: 2
+              });
+            } else {
+              this.ambientTimer = isEco ? (2.0 + Math.random() * 1.6) : (1.2 + Math.random() * 1.3);
+              const r = Math.random();
+              if (r < 0.5) {
+                this.spawnMicroTingle(dropRect);
+              } else if (r < 0.8) {
+                this.spawnIconTingle();
+              } else {
+                this.spawnMicroTingle(winRect);
+              }
+            }
+          }
+        }
+
+        // 電気の猫の更新＆描画（処理中は自動退避）
+        this.cat.update(dt, dropRect);
+        this.cat.draw(this.ctx);
+
+        // ボルト描画
+        for (let i = this.bolts.length - 1; i >= 0; i--) {
+          const bolt = this.bolts[i];
+          bolt.life -= dt;
+          if (bolt.life <= 0) {
+            this.bolts.splice(i, 1);
+            continue;
+          }
+          const ratio = Math.max(0, bolt.life / bolt.maxLife);
+          const alpha = ratio * bolt.alphaScale;
+          this.drawPolyline(bolt.points, alpha, bolt.width);
+          for (const br of bolt.branches) {
+            this.drawPolyline(br, alpha * 0.68, bolt.width * 0.68);
+          }
+        }
+
+        // スパーク粒子（shadowBlur 不使用の2層ドット）
+        const [r, g, b] = activeColor.rgb;
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+          const sp = this.sparks[i];
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            this.sparks.splice(i, 1);
+            continue;
+          }
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.vx *= 0.92;
+          sp.vy *= 0.92;
+          const alpha = Math.max(0, sp.life / sp.maxLife);
+          this.ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.35})`;
+          this.ctx.beginPath();
+          this.ctx.arc(sp.x, sp.y, sp.size * 2.1, 0, Math.PI * 2);
+          this.ctx.fill();
+
+          this.ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+          this.ctx.beginPath();
+          this.ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+      }
+    }
+
+    // 初期化
+    const savedKey = localStorage.getItem('pulsezip-theme-key') || 'cyan';
+    const savedHex = localStorage.getItem('pulsezip-theme-hex') || PRESET_THEMES.cyan.hex;
+    if (PRESET_THEMES[savedKey]) {
+      applyColorPalette(PRESET_THEMES[savedKey].hex, PRESET_THEMES[savedKey].hex2, savedKey, false);
+    } else {
+      applyColorPalette(savedHex, null, null, false);
+    }
+
+    window.electricFX = new ElectricFX(document.getElementById('electric-canvas'));
+    applyLanguage(currentLang, false);
+
+    langToggle.addEventListener('click', () => {
+      applyLanguage(currentLang === 'ja' ? 'en' : 'ja', true);
+    });
+
+    btnCat.addEventListener('click', () => {
+      window.electricFX.cat.toggle();
+      window.electricFX.triggerElementSpark(btnCat, true);
+    });
+
+    btnVolt.addEventListener('click', () => window.electricFX.cycleVolt());
+
+    document.querySelectorAll('[data-theme-btn]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const key = el.getAttribute('data-theme-btn');
+        const p = PRESET_THEMES[key];
+        if (p) applyColorPalette(p.hex, p.hex2, key, true);
+      });
+    });
+
+    customPicker.addEventListener('input', (e) => {
+      applyColorPalette(e.target.value, null, null, false);
+    });
+    customPicker.addEventListener('change', (e) => {
+      applyColorPalette(e.target.value, null, null, true);
+    });
+
+    document.getElementById('btn-min').addEventListener('click', () => window.electronAPI.windowAction('minimize'));
+    document.getElementById('btn-max').addEventListener('click', () => window.electronAPI.windowAction('maximize'));
+    document.getElementById('btn-close').addEventListener('click', () => window.electronAPI.windowAction('close'));
+
+    function setMode(mode) {
+      currentMode = mode;
+      tabAuto.classList.toggle('active', mode === 'auto');
+      tabExtract.classList.toggle('active', mode === 'extract');
+      tabCompress.classList.toggle('active', mode === 'compress');
+      const activeTab = mode === 'auto' ? tabAuto : (mode === 'extract' ? tabExtract : tabCompress);
+      window.electricFX.triggerElementSpark(activeTab, true);
+      updateModeTexts();
+    }
+
+    tabAuto.addEventListener('click', () => setMode('auto'));
+    tabExtract.addEventListener('click', () => setMode('extract'));
+    tabCompress.addEventListener('click', () => setMode('compress'));
+
+    btnOpenResult.addEventListener('click', () => {
+      if (lastOutputPath) window.electronAPI.openPath(lastOutputPath);
+    });
+
+    function showProgress(title) {
+      isProcessing = true;
+      targetProgress = 0;
+      visualProgress = 0;
+      progressProcessedBytes = 0;
+      progressTotalBytes = 0;
+      finishResolveCallback = null;
+
+      shellEl.classList.add('overdrive');
+      progressTitleEl.textContent = title;
+      progressFill.style.width = '0%';
+      progressHead.style.left = '0%';
+      progressPctEl.textContent = '0%';
+      progressBytesEl.textContent = '';
+      progressFileEl.textContent = t().progPrep;
+      progressOverlay.style.display = 'flex';
+      window.electricFX.ambientTimer = 0;
+    }
+
+    function settleAndHideProgress(isSuccess) {
+      if (!isSuccess) {
+        isProcessing = false;
+        finishResolveCallback = null;
+        shellEl.classList.remove('overdrive');
+        progressOverlay.style.display = 'none';
+        window.electricFX.ambientTimer = 0.9;
+        return Promise.resolve();
+      }
+
+      targetProgress = 100;
+      return new Promise((resolve) => {
+        let done = false;
+        const complete = () => {
+          if (done) return;
+          done = true;
+          progressTitleEl.textContent = t().progComplete;
+          window.electricFX.triggerFinishSurge();
+          setTimeout(() => {
+            isProcessing = false;
+            shellEl.classList.remove('overdrive');
+            progressOverlay.style.display = 'none';
+            window.electricFX.ambientTimer = 0.9;
+            resolve();
+          }, 360);
+        };
+
+        finishResolveCallback = complete;
+        setTimeout(complete, 600);
+      });
+    }
+
+    window.electronAPI.onProgress(({ percentage, processedBytes, totalBytes, file }) => {
+      if (typeof percentage === 'number' && !Number.isNaN(percentage)) {
+        targetProgress = Math.max(targetProgress, Math.min(100, percentage));
+      }
+      if (typeof totalBytes === 'number' && totalBytes > 0) {
+        progressTotalBytes = totalBytes;
+      }
+      if (typeof processedBytes === 'number' && processedBytes >= 0) {
+        progressProcessedBytes = processedBytes;
+      }
+      if (file) {
+        progressFileEl.textContent = file;
+      }
+    });
+
+    // SMART AUTO 自動判別実行（メニューバー直接ドロップ & サイレントモード対応）
+    async function runAuto(paths, silent = false) {
+      if (!paths || paths.length === 0) return;
+      const info = await window.electronAPI.inspectPaths(paths);
+      if (info.action === 'extract') {
+        await runExtract(info.archives, true, silent);
+      } else if (info.action === 'compress') {
+        await runCompress(info.paths, true, silent);
+      } else {
+        statusState = { type: 'readErr' };
+        renderStatus();
+        window.electronAPI.notifyTaskComplete({ success: false, action: 'auto', error: 'Invalid path', silent });
+      }
+    }
+
+    async function runExtract(filePaths, viaAuto = false, silent = false) {
+      const archives = filePaths.filter((p) => ARCHIVE_RE.test(p));
+      if (archives.length === 0) {
+        statusState = { type: 'unsupported' };
+        renderStatus();
+        return;
+      }
+
+      const useSameDir = document.getElementById('chk-same-dir').checked;
+      let destBaseDir = null;
+      if (!useSameDir) {
+        destBaseDir = await window.electronAPI.selectFolder();
+        if (!destBaseDir) return;
+      }
+
+      const password = document.getElementById('inp-password').value || '';
+      showProgress(t().progExtract(archives.length, viaAuto));
+      let ok = false;
+      let lastRes = null;
+      let errMessage = null;
+      try {
+        for (let i = 0; i < archives.length; i++) {
+          if (i > 0) {
+            targetProgress = 0;
+            visualProgress = 0;
+          }
+          lastRes = await window.electronAPI.extractArchive({
+            archivePath: archives[i],
+            destBaseDir,
+            password,
+            lang: currentLang
+          });
+        }
+        statusState = { type: 'extractDone', engine: lastRes.engine, outputPath: lastRes.outputPath, viaAuto };
+        renderStatus();
+        ok = true;
+      } catch (err) {
+        errMessage = err.message || String(err);
+        statusState = { type: 'extractErr', message: errMessage };
+        renderStatus();
+      } finally {
+        await settleAndHideProgress(ok && !silent && !document.hidden);
+        window.electronAPI.notifyTaskComplete({
+          success: ok,
+          action: 'extract',
+          outputPath: lastRes ? lastRes.outputPath : null,
+          error: errMessage,
+          silent
+        });
+      }
+    }
+
+    async function runCompress(targetPaths, viaAuto = false, silent = false) {
+      if (!targetPaths || targetPaths.length === 0) return;
+
+      const useSameDir = document.getElementById('chk-same-dir').checked;
+      let destDir = null;
+      if (!useSameDir) {
+        destDir = await window.electronAPI.selectFolder();
+        if (!destDir) return;
+      }
+
+      const format = document.getElementById('sel-format').value;
+      const level = document.getElementById('sel-level').value;
+      const password = document.getElementById('inp-password').value || '';
+
+      showProgress(t().progCompress(format, viaAuto));
+      let ok = false;
+      let res = null;
+      let errMessage = null;
+      try {
+        res = await window.electronAPI.compressFiles({
+          sourcePaths: targetPaths,
+          destDir,
+          format,
+          level,
+          password,
+          lang: currentLang
+        });
+        const sizeStr = res.size ? formatBytes(res.size) : '';
+        statusState = { type: 'compressDone', engine: res.engine, sizeStr, outputPath: res.outputPath, viaAuto };
+        renderStatus();
+        ok = true;
+      } catch (err) {
+        errMessage = err.message || String(err);
+        statusState = { type: 'compressErr', message: errMessage };
+        renderStatus();
+      } finally {
+        await settleAndHideProgress(ok && !silent && !document.hidden);
+        window.electronAPI.notifyTaskComplete({
+          success: ok,
+          action: 'compress',
+          outputPath: res ? res.outputPath : null,
+          error: errMessage,
+          silent
+        });
+      }
+    }
+
+    // メニューバー直接ドロップ / Dockドロップは常にSMART AUTOで処理
+    if (window.electronAPI.onExternalDrop) {
+      window.electronAPI.onExternalDrop(async (payload) => {
+        const paths = Array.isArray(payload) ? payload : (payload && payload.paths ? payload.paths : []);
+        const silent = Boolean(payload && !Array.isArray(payload) && payload.silent);
+        if (paths.length > 0 && !isProcessing) {
+          await runAuto(paths, silent);
+        }
+      });
+    }
+
+    btnPickPrimary.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      window.electricFX.triggerElementSpark(btnPickPrimary, true);
+      if (currentMode === 'auto') {
+        const paths = await window.electronAPI.selectAutoFiles();
+        if (paths.length) await runAuto(paths);
+      } else if (currentMode === 'extract') {
+        const paths = await window.electronAPI.selectExtractFiles();
+        if (paths.length) await runExtract(paths, false);
+      } else {
+        const paths = await window.electronAPI.selectCompressTargets();
+        if (paths.length) await runCompress(paths, false);
+      }
+    });
+
+    btnPickFolder.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      window.electricFX.triggerElementSpark(btnPickFolder, true);
+      const paths = await window.electronAPI.selectCompressFolder();
+      if (paths.length) await runCompress(paths, currentMode === 'auto');
+    });
+
+    // ドロップゾーンクリック時：電気の猫をクリックした場合は撫で反応を優先（ファイル選択を開かない）
+    dropZone.addEventListener('click', (e) => {
+      const s = shellEl.getBoundingClientRect();
+      const poked = window.electricFX.cat.poke(e.clientX - s.left, e.clientY - s.top);
+      if (poked) return;
+      btnPickPrimary.click();
+    });
+
+    dropZone.addEventListener('mouseenter', () => { isHoveringDrop = true; });
+    dropZone.addEventListener('mouseleave', () => { isHoveringDrop = false; });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      isDraggingDrop = true;
+      dropZone.classList.add('dragover');
+      const s = shellEl.getBoundingClientRect();
+      pointerPos = { x: e.clientX - s.left, y: e.clientY - s.top };
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      isDraggingDrop = false;
+      dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      isDraggingDrop = false;
+      dropZone.classList.remove('dragover');
+
+      const fileList = Array.from(e.dataTransfer.files || []);
+      const paths = fileList.map((f) => window.electronAPI.getPathForFile(f)).filter(Boolean);
+      if (paths.length === 0) {
+        statusState = { type: 'readErr' };
+        renderStatus();
+        return;
+      }
+
+      if (currentMode === 'auto') {
+        await runAuto(paths);
+      } else if (currentMode === 'extract') {
+        await runExtract(paths, false);
+      } else {
+        await runCompress(paths, false);
+      }
+    });
+  </script>
+</body>
+</html>
