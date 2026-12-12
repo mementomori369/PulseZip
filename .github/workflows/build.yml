@@ -1,0 +1,121 @@
+name: Build & Release PulseZip
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    name: Build PulseZip (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Ensure Electron binary is installed
+        run: node scripts/ensure-electron.js
+
+      - name: Build macOS Silicon (arm64) + Intel (x64)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPT_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          OPT_CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          OPT_APPLE_ID: ${{ secrets.APPLE_ID }}
+          OPT_APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          OPT_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          OPT_APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          OPT_APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          OPT_APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          if [ -n "$OPT_CSC_LINK" ] && [ -n "$OPT_CSC_KEY_PASSWORD" ]; then
+            export CSC_LINK="$OPT_CSC_LINK"
+            export CSC_KEY_PASSWORD="$OPT_CSC_KEY_PASSWORD"
+            [ -n "$OPT_APPLE_ID" ] && export APPLE_ID="$OPT_APPLE_ID"
+            [ -n "$OPT_APPLE_APP_SPECIFIC_PASSWORD" ] && export APPLE_APP_SPECIFIC_PASSWORD="$OPT_APPLE_APP_SPECIFIC_PASSWORD"
+            [ -n "$OPT_APPLE_TEAM_ID" ] && export APPLE_TEAM_ID="$OPT_APPLE_TEAM_ID"
+            [ -n "$OPT_APPLE_API_KEY" ] && export APPLE_API_KEY="$OPT_APPLE_API_KEY"
+            [ -n "$OPT_APPLE_API_KEY_ID" ] && export APPLE_API_KEY_ID="$OPT_APPLE_API_KEY_ID"
+            [ -n "$OPT_APPLE_API_ISSUER" ] && export APPLE_API_ISSUER="$OPT_APPLE_API_ISSUER"
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID APPLE_API_KEY APPLE_API_KEY_ID APPLE_API_ISSUER
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          npx electron-builder --mac --arm64 --x64 --publish never
+
+      - name: Build Windows Setup + Portable (x64)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win --x64 --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PulseZip-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.exe
+
+  release:
+    name: Publish GitHub Release (Mac Silicon + Intel & Win)
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          pattern: PulseZip-*
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -lh release-assets
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body: |
+            ## ⚡🧊 PulseZip ${{ github.ref_name }}
+
+            ### ダウンロードファイル一覧
+            - **macOS (Apple Silicon / M1〜M4)**: `PulseZip-*-mac-arm64.dmg`
+            - **macOS (Intel Mac)**: `PulseZip-*-mac-x64.dmg`
+            - **Windows (インストーラー版)**: `PulseZip-*-win-x64-Setup.exe`
+            - **Windows (ポータブル版・インストール不要)**: `PulseZip-*-win-x64-Portable.exe`
+
+            ---
+
+            ### macOS 初回起動時のご案内（未公証ビルドの場合）
+            GitHub 経由でダウンロードした場合、初回起動時に macOS の警告（「開発元を検証できません」等）が表示されることがあります。
+            1. **システム設定 → プライバシーとセキュリティ** を開き、下部の **「このまま開く」** をクリック
+            2. または、Applications フォルダへコピー後にターミナルで以下を 1 回実行：
+               ```zsh
+               xattr -dr com.apple.quarantine /Applications/PulseZip.app
+               ```
+          files: |
+            release-assets/*.dmg
+            release-assets/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
