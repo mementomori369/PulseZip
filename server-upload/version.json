@@ -1,0 +1,20 @@
+{
+  "appName": "PulseZip",
+  "version": "1.1.1",
+  "releaseDate": "2026-12-18",
+  "notes": [
+    "macOS のビルド出力を Apple Silicon / Intel とも .dmg 単体のみに修正（不要な mac.zip を廃止）",
+    "electron-builder.config.js の読み込み漏れを修正し、Windows ZIP 版・正式ファイル名・署名フックを確実に反映",
+    "ConoHa サーバー対応の更新チェック・進捗バー・完了画面を安定化"
+  ],
+  "notesEn": [
+    "Fixed macOS release builds to output clean .dmg files only for Apple Silicon and Intel (removed extra mac.zip files)",
+    "Fixed electron-builder.config.js loading so Windows ZIP builds, proper filenames, and signing hooks always run",
+    "Stabilized ConoHa server update checker, download progress bar, and completion modal"
+  ],
+  "downloads": {
+    "macArm64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.1-mac-arm64.dmg",
+    "macX64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.1-mac-x64.dmg",
+    "winZip": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.1-win-x64.zip"
+  }
+}
