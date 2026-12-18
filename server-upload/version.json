@@ -1,0 +1,21 @@
+{
+  "appName": "PulseZip",
+  "version": "1.1.2",
+  "releaseDate": "2026-12-19",
+  "notes": [
+    "Windows 版をダブルクリックだけで導入できる NSIS インストーラー (.exe) ＋ ZIP の両方で生成するよう再構築",
+    "更新ボタンから最新版を自動ダウンロード→自動上書きインストール→自動再起動まで一気通貫で完結（ZIP解凍や手動差し替え不要）",
+    "macOS (Apple Silicon / Intel) も .dmg 単体ビルド＋アプリ内からの自動上書き＆再起動に対応"
+  ],
+  "notesEn": [
+    "Rebuilt Windows release pipeline to produce both NSIS installer (.exe) and ZIP archive",
+    "Implemented one-click in-app auto-update and automatic restart on Windows & macOS (no manual ZIP extraction needed)",
+    "Maintained clean .dmg-only builds for Apple Silicon and Intel Macs"
+  ],
+  "downloads": {
+    "macArm64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.2-mac-arm64.dmg",
+    "macX64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.2-mac-x64.dmg",
+    "winExe": "https://arayashiki.link/apps/paluszip/PulseZip-Setup-1.1.2-win-x64.exe",
+    "winZip": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.2-win-x64.zip"
+  }
+}
