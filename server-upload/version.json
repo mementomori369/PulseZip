@@ -1,0 +1,22 @@
+{
+  "appName": "PulseZip",
+  "version": "1.1.0",
+  "releaseDate": "2026-12-18",
+  "notes": [
+    "ConoHa サーバー対応の更新チェックボタン・進捗バー・更新完了画面を追加",
+    "最新バージョンかどうかの自動判定＆起動時サイレントチェックに対応",
+    "Apple Silicon Mac / Intel Mac / Windows ZIP を自動判別してダウンロード",
+    "Windows 版の配布形式を解凍してすぐ使える ZIP 形式へ変更"
+  ],
+  "notesEn": [
+    "Added ConoHa server update button with progress bar and completion modal",
+    "Added automatic up-to-date check and silent startup check",
+    "Auto-detects Apple Silicon Mac, Intel Mac, and Windows ZIP packages",
+    "Switched Windows release package to portable ZIP archive"
+  ],
+  "downloads": {
+    "macArm64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.0-mac-arm64.dmg",
+    "macX64": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.0-mac-x64.dmg",
+    "winZip": "https://arayashiki.link/apps/paluszip/PulseZip-1.1.0-win-x64.zip"
+  }
+}
